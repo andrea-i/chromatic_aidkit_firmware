@@ -1,6 +1,6 @@
 [submodule "oss-chromatic-console-fpga"]
 	path = oss-chromatic-console-fpga
-	url = https://github.com/ModRetro/oss-chromatic-console-fpga.git
+	url = https://github.com/andrea-i/chromatic_aidkit_fpga.git
 [submodule "oss-chromatic-console-mcu"]
 	path = oss-chromatic-console-mcu
-	url = https://github.com/ModRetro/oss-chromatic-console-mcu.git
+	url = https://github.com/andrea-i/chromatic_aidkit_mcu.git
