@@ -35,14 +35,6 @@ Open the menu and go to the **HOME** tab:
 
 The menu also shows the title of the game in the save slot.
 
-### Good to know
-
-- There is a single slot: saving replaces the previous state.
-- Loading a state also replaces the cartridge's own battery save with the one from when the state was made. The load shortcut doesn't ask for confirmation.
-- A state only loads with the game it was made with. With a different cartridge, you'll see **WRONG GAME**.
-- Supported cartridge types: cartridges without a mapper chip, MBC1, MBC2, MBC3 and MBC5. Together they cover most Game Boy and Game Boy Color games. Other cartridges show **UNSUPPORTED CART**.
-- On MBC3 cartridges with a real-time clock, the clock isn't part of the save state.
-
 ## Building and flashing
 
 Each submodule's README covers its toolchain setup in full. In short:
