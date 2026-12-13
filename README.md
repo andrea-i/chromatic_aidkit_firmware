@@ -4,8 +4,7 @@
   <img src="images/chromatic-force-dmg.png" width="400" alt="A ModRetro Chromatic running a Game Boy Color game in force DMG mode, with a green custom palette">
 </p>
 
-Unofficial custom firmware for the ModRetro Chromatic, made to help with the amazing library of Game Boy games, which often lacked save functionality.
-
+Unofficial custom firmware for the ModRetro Chromatic.
 It adds a single save state slot, with no need to mod your device with an SD card. It also adds a force DMG mode and a custom DMG palette editor.
 
 | Save states | Force DMG mode | Custom DMG palette |
