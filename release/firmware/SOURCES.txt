@@ -1,7 +1,7 @@
 FPGA 122df70 (v18.15, Place_Option 1 / Route_Option 0)
-MCU d9b3665
+MCU 9a6e3ba (v0.15.0)
 
 cdeb526495b25d56f120e6c6f74eedbc57c7df13eeab38c01f0e719bba567dc0  fpga.fs
-69a4d7e3dfdbd76a9c3b36faaf8410e6798b2b2ec19bac09a0eaaf10301266d1  bootloader.bin
-d6693582886c5c74b2ce8faab6a711e63a991ef5a096fb84968fd8211f527147  partition-table.bin
-9744ce7bbf23babe23774b5238a4f69f0f2b30c2addafa052e82d7fa233324d5  app.bin
+8d6096ff21f530e297fda4bd3a1aa667ddda62dfff706fe4658b93716a1e53ac  bootloader.bin
+ed3f4537bb01140f1f4a814e786654937fc7402e204e725082f5111f15192efe  partition-table.bin
+05d28745a7c3cb35410d182ed290e302b570b4e9861c482ac756b12d360889db  app.bin

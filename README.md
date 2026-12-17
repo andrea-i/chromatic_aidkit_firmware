@@ -5,7 +5,7 @@
 </p>
 
 Unofficial custom firmware for the ModRetro Chromatic.
-It adds a single save state slot, with no need to mod your device with an SD card. It also adds a force DMG mode and a custom DMG palette editor.
+It adds three save state slots, with no need to mod your device with an SD card. It also adds a force DMG mode and a custom DMG palette editor.
 
 | Save states | Force DMG mode | Custom DMG palette |
 |:---:|:---:|:---:|
@@ -32,8 +32,11 @@ Open the menu and go to the **HOME** tab:
 
 - **SAVE STATE**: press **A** to save.
 - **LOAD STATE**: press **A**, then **A** again to confirm.
+- Press **SELECT** on either page to choose the slot (1 to 3). The shortcuts use the selected slot.
 
-The menu also shows the title of the game in the save slot.
+Each page shows the slot and the title of the game saved in it (`SLOT 2: TETRIS`). A newly inserted cartridge starts on its most recently saved slot, otherwise an empty one. Saving over another game's state asks for a second **A** press.
+
+Upgrading from the single-slot version keeps your existing save state; it becomes slot 1.
 
 ## Easy install
 
