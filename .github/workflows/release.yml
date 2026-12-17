@@ -136,7 +136,7 @@ jobs:
           else
             lipo -info build/openFPGALoader | grep -q 'x86_64 arm64\|arm64 x86_64'
             # Must link system libraries only (no Homebrew / deps dylibs).
-            if otool -L build/openFPGALoader | tail -n +2 | grep -v -E '^\s+(/usr/lib|/System)/'; then
+            if otool -L build/openFPGALoader | grep -v ':$' | grep -v -E '^\s+(/usr/lib|/System)/'; then
               echo "openFPGALoader links non-system libraries"; exit 1
             fi
           fi
