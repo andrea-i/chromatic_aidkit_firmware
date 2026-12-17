@@ -86,7 +86,7 @@ jobs:
           - os: linux
             runner: ubuntu-22.04
           - os: macos
-            runner: macos-14
+            runner: macos-latest
     runs-on: ${{ matrix.runner }}
     steps:
       - name: Install build tools
