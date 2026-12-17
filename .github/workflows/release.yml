@@ -153,6 +153,10 @@ jobs:
 
   package:
     needs: [openfpgaloader-windows, openfpgaloader-unix]
+    # Package whatever built: macOS runners are sometimes unavailable, and that
+    # should not hold back the Windows and Linux zips. Each OS is packaged only
+    # if its openFPGALoader artifact exists.
+    if: ${{ !cancelled() && needs.openfpgaloader-windows.result == 'success' }}
     runs-on: ubuntu-latest
     env:
       ESPTOOL_VERSION: v5.7.0
@@ -186,23 +190,30 @@ jobs:
       - name: Assemble tool folders
         run: |
           for os in windows linux macos; do
+            if [ ! -d ofl/ofl-$os ]; then
+              echo "::warning::No openFPGALoader build for $os; its zip is skipped."
+              continue
+            fi
             mkdir -p tools-$os
             cp -r ofl/ofl-$os/. tools-$os/
-          done
-          cp dl/esptool-windows-amd64/esptool.exe tools-windows/
-          cp dl/zadig.exe tools-windows/
-          cp LICENSE tools-windows/licenses/zadig-GPL-3.0.txt
-          cp dl/esptool-linux-amd64/esptool tools-linux/
-          cp dl/esptool-macos-arm64/esptool tools-macos/esptool-arm64
-          cp dl/esptool-macos-amd64/esptool tools-macos/esptool-amd64
-          for os in windows linux macos; do
             cp dl/esptool-linux-amd64/LICENSE tools-$os/licenses/esptool-GPL-2.0.txt
+            case $os in
+              windows)
+                cp dl/esptool-windows-amd64/esptool.exe dl/zadig.exe tools-windows/
+                cp LICENSE tools-windows/licenses/zadig-GPL-3.0.txt ;;
+              linux)
+                cp dl/esptool-linux-amd64/esptool tools-linux/ ;;
+              macos)
+                cp dl/esptool-macos-arm64/esptool tools-macos/esptool-arm64
+                cp dl/esptool-macos-amd64/esptool tools-macos/esptool-amd64 ;;
+            esac
           done
 
       - name: Package
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="$GITHUB_REF_NAME"; else VERSION="${{ inputs.version }}"; fi
           for os in windows linux macos; do
+            [ -d tools-$os ] || continue
             python3 tools/package_release.py package --version "$VERSION" --os $os --tools tools-$os --out dist
           done
           (cd dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
