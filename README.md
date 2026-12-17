@@ -35,6 +35,19 @@ Open the menu and go to the **HOME** tab:
 
 The menu also shows the title of the game in the save slot.
 
+## Easy install
+
+No toolchains or drivers to install: everything needed is in the download.
+
+1. From the [latest release](https://github.com/andrea-i/chromatic_aidkit_firmware/releases/latest), download the zip for your system (Windows, macOS or Linux) and extract it.
+2. Remove the cartridge, connect the Chromatic over USB and switch it on.
+3. Run the flasher and follow its prompts:
+   - **Windows**: double-click `flash.bat`. The first time, it may open Zadig to install the USB driver (pick **GWU2X**, **WinUSB**, **Install Driver**).
+   - **macOS**: right-click `flash.command`, choose **Open**, then **Open** again.
+   - **Linux**: run `bash flash.sh`. The first time, it installs udev rules with `sudo`.
+
+The flasher writes the FPGA, asks you to power-cycle the console, then writes the MCU. Your settings are kept. See `README.txt` in the zip for details and troubleshooting. The official [ModRetro MR Updater](https://modretro.com/pages/downloads) can restore the stock firmware at any time.
+
 ## Building and flashing
 
 Each submodule's README covers its toolchain setup in full. In short:

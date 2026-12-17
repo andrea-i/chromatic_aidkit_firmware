@@ -1,0 +1,222 @@
+# Builds the per-OS "easy flasher" bundles.
+#
+# The firmware itself is NOT built here: release/firmware/ holds the
+# hardware-tested FPGA bitstream and MCU images (see tools/package_release.py
+# collect). This workflow builds openFPGALoader for each OS, downloads the
+# other tools (checksums pinned), and packages one zip per OS.
+#
+# - Push a tag v*  -> zips attached to a DRAFT GitHub Release (review, then publish).
+# - Run manually   -> zips uploaded as workflow artifacts only.
+
+name: Release bundles
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version label for the zips (e.g. v1.0.0-rc1)
+        required: true
+        default: dev
+
+permissions:
+  contents: write
+
+env:
+  OFL_VERSION: v1.2.0
+  LIBUSB_VERSION: 1.0.29
+  LIBUSB_SHA256: 5977fc950f8d1395ccea9bd48c06b3f808fd3c2c961b44b0c2e6e29fc3a70a85
+  # Only what the Chromatic needs: the Gowin GWU2X cable and Gowin FPGAs.
+  # This leaves libusb and zlib as the only dependencies, both linked statically.
+  OFL_CMAKE_FLAGS: >-
+    -DCMAKE_BUILD_TYPE=Release
+    -DENABLE_CABLE_ALL=OFF -DENABLE_GOWIN_GWU2X=ON
+    -DENABLE_VENDORS_ALL=OFF -DENABLE_GOWIN_SUPPORT=ON
+    -DENABLE_UDEV=OFF
+
+jobs:
+  openfpgaloader-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            git
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-libusb
+            mingw-w64-ucrt-x86_64-zlib
+      - name: Build
+        run: |
+          git clone --depth 1 -b "$OFL_VERSION" https://github.com/trabucayre/openFPGALoader ofl
+          cmake -S ofl -B build -G Ninja $OFL_CMAKE_FLAGS -DBUILD_STATIC=ON
+          cmake --build build
+      - name: Check
+        run: |
+          ./build/openFPGALoader.exe -V
+          ./build/openFPGALoader.exe --list-cables | grep -q gwu2x
+          # Must depend on Windows system DLLs only.
+          if ldd build/openFPGALoader.exe | grep -i -E 'ucrt64|msys'; then
+            echo "openFPGALoader.exe links MSYS2 DLLs"; exit 1
+          fi
+      - name: Collect
+        run: |
+          mkdir -p out/licenses
+          cp build/openFPGALoader.exe out/
+          cp ofl/LICENSE out/licenses/openFPGALoader-Apache-2.0.txt
+          cp /ucrt64/share/licenses/libusb/COPYING out/licenses/libusb-LGPL-2.1.txt 2>/dev/null \
+            || curl -sSfL -o out/licenses/libusb-LGPL-2.1.txt https://raw.githubusercontent.com/libusb/libusb/v${LIBUSB_VERSION}/COPYING
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ofl-windows
+          path: out/
+
+  openfpgaloader-unix:
+    strategy:
+      matrix:
+        include:
+          - os: linux
+            runner: ubuntu-22.04
+          - os: macos
+            runner: macos-14
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Install build tools
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update && sudo apt-get install -y cmake ninja-build pkg-config zlib1g-dev
+          else
+            brew install ninja pkg-config
+          fi
+      - name: Build static libusb
+        run: |
+          curl -sSfL -o libusb.tar.bz2 \
+            https://github.com/libusb/libusb/releases/download/v${LIBUSB_VERSION}/libusb-${LIBUSB_VERSION}.tar.bz2
+          echo "$LIBUSB_SHA256  libusb.tar.bz2" | shasum -a 256 -c
+          tar xjf libusb.tar.bz2
+          cd libusb-${LIBUSB_VERSION}
+          if [ "$RUNNER_OS" = Linux ]; then
+            ./configure --prefix="$GITHUB_WORKSPACE/deps" --enable-static --disable-shared --disable-udev
+          else
+            ./configure --prefix="$GITHUB_WORKSPACE/deps" --enable-static --disable-shared \
+              --disable-dependency-tracking \
+              CFLAGS="-arch arm64 -arch x86_64 -mmacosx-version-min=11.0"
+          fi
+          make -j4 install
+      - name: Build openFPGALoader
+        run: |
+          git clone --depth 1 -b "$OFL_VERSION" https://github.com/trabucayre/openFPGALoader ofl
+          export PKG_CONFIG_PATH="$GITHUB_WORKSPACE/deps/lib/pkgconfig"
+          if [ "$RUNNER_OS" = Linux ]; then
+            # Fully static (glibc too): runs on any x86_64 Linux.
+            cmake -S ofl -B build -G Ninja $OFL_CMAKE_FLAGS -DBUILD_STATIC=ON
+          else
+            # Universal (arm64 + x86_64). zlib comes from the macOS SDK, which has no .pc file.
+            printf 'Name: zlib\nDescription: zlib\nVersion: 1.2.12\nLibs: -lz\nCflags:\n' \
+              > "$PKG_CONFIG_PATH/zlib.pc"
+            cmake -S ofl -B build -G Ninja $OFL_CMAKE_FLAGS \
+              -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+              -DCMAKE_EXE_LINKER_FLAGS="-framework IOKit -framework CoreFoundation -framework Security"
+          fi
+          cmake --build build
+      - name: Check
+        run: |
+          ./build/openFPGALoader -V
+          ./build/openFPGALoader --list-cables | grep -q gwu2x
+          if [ "$RUNNER_OS" = Linux ]; then
+            file build/openFPGALoader | grep -q 'statically linked'
+          else
+            lipo -info build/openFPGALoader | grep -q 'x86_64 arm64\|arm64 x86_64'
+            # Must link system libraries only (no Homebrew / deps dylibs).
+            if otool -L build/openFPGALoader | tail -n +2 | grep -v -E '^\s+(/usr/lib|/System)/'; then
+              echo "openFPGALoader links non-system libraries"; exit 1
+            fi
+          fi
+      - name: Collect
+        run: |
+          mkdir -p out/licenses
+          cp build/openFPGALoader out/
+          cp ofl/LICENSE out/licenses/openFPGALoader-Apache-2.0.txt
+          cp libusb-${LIBUSB_VERSION}/COPYING out/licenses/libusb-LGPL-2.1.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ofl-${{ matrix.os }}
+          path: out/
+
+  package:
+    needs: [openfpgaloader-windows, openfpgaloader-unix]
+    runs-on: ubuntu-latest
+    env:
+      ESPTOOL_VERSION: v5.7.0
+      ZADIG_URL: https://github.com/pbatard/libwdi/releases/download/v1.5.1/zadig-2.9.exe
+    steps:
+      - uses: actions/checkout@v4   # release/firmware is in this repo; submodules not needed
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ofl-*
+          path: ofl
+
+      - name: Download esptool and Zadig
+        run: |
+          mkdir -p dl && cd dl
+          base=https://github.com/espressif/esptool/releases/download/$ESPTOOL_VERSION
+          for f in linux-amd64.tar.gz macos-arm64.tar.gz macos-amd64.tar.gz windows-amd64.zip; do
+            curl -sSfL -o esptool-$f "$base/esptool-$ESPTOOL_VERSION-$f"
+          done
+          curl -sSfL -o zadig.exe "$ZADIG_URL"
+          sha256sum -c <<'EOF'
+          f35ac7ab299b1fcdcf2a583ef447705dcc2409c48ecf34178bb30587253b042b  esptool-linux-amd64.tar.gz
+          91ed98320f1f591ba9c2895bf3b85bdda1a64542447fc314547dbd67cd43623c  esptool-macos-arm64.tar.gz
+          a4774eb68d458e8159e3035fd0c4a18542b7fca5bd06482cf258b33f587a77a9  esptool-macos-amd64.tar.gz
+          c97911246149141eab535b3a6dd5367cd3c16ba17098bce27ac6af780708c9e9  esptool-windows-amd64.zip
+          4ecaa95df3da3621486a043aef8b3050b8bafe7c901402871e816229ef82039b  zadig.exe
+          EOF
+          for f in *.tar.gz; do tar xzf "$f"; done
+          unzip -q esptool-windows-amd64.zip
+
+      - name: Assemble tool folders
+        run: |
+          for os in windows linux macos; do
+            mkdir -p tools-$os
+            cp -r ofl/ofl-$os/. tools-$os/
+          done
+          cp dl/esptool-windows-amd64/esptool.exe tools-windows/
+          cp dl/zadig.exe tools-windows/
+          cp LICENSE tools-windows/licenses/zadig-GPL-3.0.txt
+          cp dl/esptool-linux-amd64/esptool tools-linux/
+          cp dl/esptool-macos-arm64/esptool tools-macos/esptool-arm64
+          cp dl/esptool-macos-amd64/esptool tools-macos/esptool-amd64
+          for os in windows linux macos; do
+            cp dl/esptool-linux-amd64/LICENSE tools-$os/licenses/esptool-GPL-2.0.txt
+          done
+
+      - name: Package
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then VERSION="$GITHUB_REF_NAME"; else VERSION="${{ inputs.version }}"; fi
+          for os in windows linux macos; do
+            python3 tools/package_release.py package --version "$VERSION" --os $os --tools tools-$os --out dist
+          done
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundles
+          path: dist/
+
+      - name: Draft GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
